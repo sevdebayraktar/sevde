@@ -1,0 +1,305 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Smartboard learner profile, language preferences, and daily streak metrics.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "activeLanguage": {
+          "type": "string",
+          "enum": ["en", "de", "es", "fr", "it", "ja"]
+        },
+        "activeLevel": {
+          "type": "string",
+          "enum": ["A1", "A2", "B1", "B2", "C1"]
+        },
+        "dailyGoal": {
+          "type": "integer"
+        },
+        "todayCount": {
+          "type": "integer"
+        },
+        "lastActiveDate": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "maxLength": 10
+        },
+        "streakDays": {
+          "type": "integer"
+        },
+        "totalMastered": {
+          "type": "integer"
+        },
+        "boardTheme": {
+          "type": "string",
+          "enum": ["light", "dark"]
+        },
+        "fontScale": {
+          "type": "string",
+          "enum": ["normal", "large", "classroom"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "activeLanguage",
+        "activeLevel",
+        "dailyGoal",
+        "todayCount",
+        "lastActiveDate",
+        "streakDays",
+        "totalMastered",
+        "boardTheme",
+        "fontScale",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VocabCard": {
+      "title": "VocabCard",
+      "description": "Vocabulary flashcard for daily smartboard study and spaced repetition.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "de", "es", "fr", "it", "ja"]
+        },
+        "level": {
+          "type": "string",
+          "enum": ["A1", "A2", "B1", "B2", "C1"]
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "term": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "phonetic": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "translation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "partOfSpeech": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "exampleSentence": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "exampleTranslation": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "grammarNote": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "mastery": {
+          "type": "integer"
+        },
+        "reviewCount": {
+          "type": "integer"
+        },
+        "lastReviewedDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "language",
+        "level",
+        "topic",
+        "term",
+        "phonetic",
+        "translation",
+        "partOfSpeech",
+        "exampleSentence",
+        "exampleTranslation",
+        "grammarNote",
+        "mastery",
+        "reviewCount",
+        "lastReviewedDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LessonDeck": {
+      "title": "LessonDeck",
+      "description": "Daily dialogue and grammar lesson board saved by the learner.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "de", "es", "fr", "it", "ja"]
+        },
+        "level": {
+          "type": "string",
+          "enum": ["A1", "A2", "B1", "B2", "C1"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "sceneKey": {
+          "type": "string",
+          "enum": ["cafe", "travel", "study"]
+        },
+        "dialogue": {
+          "type": "array",
+          "description": "Up to 8 dialogue lines with speaker, line, and translation."
+        },
+        "tips": {
+          "type": "array",
+          "description": "Up to 5 short grammar or cultural usage notes."
+        },
+        "boardNotes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "language",
+        "level",
+        "title",
+        "topic",
+        "sceneKey",
+        "dialogue",
+        "tips",
+        "boardNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BoardNote": {
+      "title": "BoardNote",
+      "description": "Daily smartboard whiteboard note and practice sentence.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "de", "es", "fr", "it", "ja"]
+        },
+        "dateKey": {
+          "type": "string",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "maxLength": 10
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 3000
+        },
+        "practiceSentence": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "language",
+        "dateKey",
+        "title",
+        "content",
+        "practiceSentence",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Learner profile, active smartboard settings, and daily streak tracking."
+    },
+    "/users/{userId}/vocab/{cardId}": {
+      "schema": { "$ref": "#/entities/VocabCard" },
+      "description": "User's personal daily vocabulary cards and mastery state."
+    },
+    "/users/{userId}/lessons/{lessonId}": {
+      "schema": { "$ref": "#/entities/LessonDeck" },
+      "description": "Saved daily smartboard dialogue and grammar lessons."
+    },
+    "/users/{userId}/boardNotes/{noteId}": {
+      "schema": { "$ref": "#/entities/BoardNote" },
+      "description": "Saved daily smartboard writing notes and sentence drills."
+    }
+  }
+}

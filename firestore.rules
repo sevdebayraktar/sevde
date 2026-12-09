@@ -1,0 +1,258 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidLanguage(lang) {
+      return lang is string && lang in ['en', 'de', 'es', 'fr', 'it', 'ja'];
+    }
+
+    function isValidLevel(lvl) {
+      return lvl is string && lvl in ['A1', 'A2', 'B1', 'B2', 'C1'];
+    }
+
+    function isValidDateStr(d) {
+      return d is string && d.size() == 10 && d.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'activeLanguage', 'activeLevel',
+          'dailyGoal', 'todayCount', 'lastActiveDate', 'streakDays',
+          'totalMastered', 'boardTheme', 'fontScale', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'activeLanguage', 'activeLevel',
+          'dailyGoal', 'todayCount', 'lastActiveDate', 'streakDays',
+          'totalMastered', 'boardTheme', 'fontScale', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && isValidLanguage(data.activeLanguage)
+        && isValidLevel(data.activeLevel)
+        && data.dailyGoal is int && data.dailyGoal >= 5 && data.dailyGoal <= 50
+        && data.todayCount is int && data.todayCount >= 0 && data.todayCount <= 500
+        && isValidDateStr(data.lastActiveDate)
+        && data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 10000
+        && data.totalMastered is int && data.totalMastered >= 0 && data.totalMastered <= 100000
+        && data.boardTheme is string && data.boardTheme in ['light', 'dark']
+        && data.fontScale is string && data.fontScale in ['normal', 'large', 'classroom']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVocabCard(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'language', 'level', 'topic', 'term', 'phonetic',
+          'translation', 'partOfSpeech', 'exampleSentence', 'exampleTranslation',
+          'grammarNote', 'mastery', 'reviewCount', 'lastReviewedDate',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'language', 'level', 'topic', 'term', 'phonetic',
+          'translation', 'partOfSpeech', 'exampleSentence', 'exampleTranslation',
+          'grammarNote', 'mastery', 'reviewCount', 'lastReviewedDate',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isValidLanguage(data.language)
+        && isValidLevel(data.level)
+        && data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 80
+        && data.term is string && data.term.size() >= 1 && data.term.size() <= 120
+        && data.phonetic is string && data.phonetic.size() <= 120
+        && data.translation is string && data.translation.size() >= 1 && data.translation.size() <= 160
+        && data.partOfSpeech is string && data.partOfSpeech.size() <= 40
+        && data.exampleSentence is string && data.exampleSentence.size() <= 320
+        && data.exampleTranslation is string && data.exampleTranslation.size() <= 320
+        && data.grammarNote is string && data.grammarNote.size() <= 320
+        && data.mastery is int && data.mastery >= 0 && data.mastery <= 5
+        && data.reviewCount is int && data.reviewCount >= 0 && data.reviewCount <= 100000
+        && (data.lastReviewedDate == '' || isValidDateStr(data.lastReviewedDate))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLessonDeck(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'language', 'level', 'title', 'topic', 'sceneKey',
+          'dialogue', 'tips', 'boardNotes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'language', 'level', 'title', 'topic', 'sceneKey',
+          'dialogue', 'tips', 'boardNotes', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isValidLanguage(data.language)
+        && isValidLevel(data.level)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 80
+        && data.sceneKey is string && data.sceneKey in ['cafe', 'travel', 'study']
+        && data.dialogue is list && data.dialogue.size() >= 1 && data.dialogue.size() <= 8
+        && data.dialogue[0] is map
+        && data.tips is list && data.tips.size() <= 5
+        && (data.tips.size() == 0 || data.tips[0] is string)
+        && data.boardNotes is string && data.boardNotes.size() <= 2000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBoardNote(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'language', 'dateKey', 'title', 'content',
+          'practiceSentence', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'language', 'dateKey', 'title', 'content',
+          'practiceSentence', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isValidLanguage(data.language)
+        && isValidDateStr(data.dateKey)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.content is string && data.content.size() <= 3000
+        && data.practiceSentence is string && data.practiceSentence.size() <= 320
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId))
+        && get(/databases/$(database)/documents/users/$(userId)).data.uid == userId;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'activeLanguage', 'activeLevel', 'dailyGoal', 'boardTheme', 'fontScale', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'todayCount', 'lastActiveDate', 'streakDays', 'totalMastered', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'updatedAt'
+          ])
+        );
+      allow delete: if false;
+
+      match /vocab/{cardId} {
+        allow get: if isValidId(userId) && isValidId(cardId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(cardId)
+          && isValidVocabCard(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(cardId)
+          && isValidVocabCard(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'mastery', 'reviewCount', 'lastReviewedDate', 'updatedAt'
+            ]) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'term', 'phonetic', 'translation', 'partOfSpeech',
+              'exampleSentence', 'exampleTranslation', 'grammarNote', 'topic', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(userId) && isValidId(cardId) && isOwner(userId);
+      }
+
+      match /lessons/{lessonId} {
+        allow get: if isValidId(userId) && isValidId(lessonId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(lessonId)
+          && isValidLessonDeck(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(lessonId)
+          && isValidLessonDeck(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'boardNotes', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(lessonId) && isOwner(userId);
+      }
+
+      match /boardNotes/{noteId} {
+        allow get: if isValidId(userId) && isValidId(noteId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(noteId)
+          && isValidBoardNote(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(noteId)
+          && isValidBoardNote(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'content', 'practiceSentence', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(noteId) && isOwner(userId);
+      }
+    }
+  }
+}

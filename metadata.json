@@ -1,0 +1,6 @@
+{
+  "name": "LingoTahta",
+  "description": "Günlük akıllı tahta kullanımı için yapay zeka destekli etkileşimli yabancı dil öğrenme ve kelime pratiği sistemi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
