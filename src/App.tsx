@@ -23,6 +23,14 @@ import {
   STARTER_VOCAB,
   getStarterLessonByLang,
 } from './data/seedLessons';
+import { getStaticTopicLesson } from './data/staticTopicPacks';
+import {
+  loadLocalState,
+  saveLocalLessons,
+  saveLocalNotes,
+  saveLocalProfile,
+  saveLocalVocab,
+} from './lib/localStorageStore';
 import type {
   BoardNote,
   BoardTheme,
@@ -66,10 +74,21 @@ export default function App() {
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
-  const [profile, setProfile] = useState<UserProfile>(LOCAL_PROFILE);
-  const [vocabCards, setVocabCards] = useState<VocabCard[]>(STARTER_VOCAB);
-  const [lessons, setLessons] = useState<LessonDeck[]>(STARTER_LESSONS);
-  const [boardNotes, setBoardNotes] = useState<BoardNote[]>([]);
+  const initialLocal = useMemo(
+    () =>
+      loadLocalState({
+        profile: LOCAL_PROFILE,
+        vocab: STARTER_VOCAB,
+        lessons: STARTER_LESSONS,
+        notes: [],
+      }),
+    []
+  );
+
+  const [profile, setProfile] = useState<UserProfile>(initialLocal.profile);
+  const [vocabCards, setVocabCards] = useState<VocabCard[]>(initialLocal.vocab);
+  const [lessons, setLessons] = useState<LessonDeck[]>(initialLocal.lessons);
+  const [boardNotes, setBoardNotes] = useState<BoardNote[]>(initialLocal.notes);
 
   const [activeTab, setActiveTab] = useState<SmartboardTab>('vocab');
   const [activeCardIndex, setActiveCardIndex] = useState(0);
@@ -98,16 +117,47 @@ export default function App() {
     return () => document.removeEventListener('fullscreenchange', handleFs);
   }, []);
 
+  // Persist local mode changes to localStorage for standalone HTML / GitHub Pages use
+  useEffect(() => {
+    if (!authReady || user) return;
+    saveLocalProfile(profile);
+  }, [authReady, user, profile]);
+
+  useEffect(() => {
+    if (!authReady || user) return;
+    saveLocalVocab(vocabCards);
+  }, [authReady, user, vocabCards]);
+
+  useEffect(() => {
+    if (!authReady || user) return;
+    saveLocalLessons(lessons);
+  }, [authReady, user, lessons]);
+
+  useEffect(() => {
+    if (!authReady || user) return;
+    saveLocalNotes(boardNotes);
+  }, [authReady, user, boardNotes]);
+
   // Auth Readiness Gate & Cloud Data Load
   useEffect(() => {
+    if (!auth) {
+      setAuthReady(true);
+      return;
+    }
     const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
       setAuthReady(true);
       if (!nextUser) {
-        setProfile(LOCAL_PROFILE);
-        setVocabCards(STARTER_VOCAB);
-        setLessons(STARTER_LESSONS);
-        setBoardNotes([]);
+        const local = loadLocalState({
+          profile: LOCAL_PROFILE,
+          vocab: STARTER_VOCAB,
+          lessons: STARTER_LESSONS,
+          notes: [],
+        });
+        setProfile(local.profile);
+        setVocabCards(local.vocab);
+        setLessons(local.lessons);
+        setBoardNotes(local.notes);
         return;
       }
 
@@ -230,9 +280,14 @@ export default function App() {
     try {
       await signInWithGoogle();
     } catch (err) {
-      setAuthError(
-        err instanceof Error ? err.message : 'Google girişi tamamlanamadı.'
-      );
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.includes('unauthorized-domain')) {
+        setAuthError(
+          'Bu alan adı Firebase Yetkili Alan Adları listesinde henüz ekli değil. Verileriniz tarayıcıda yerel olarak güvenle kaydedilmeye devam eder.'
+        );
+      } else {
+        setAuthError(msg || 'Google girişi tamamlanamadı.');
+      }
     } finally {
       setAuthLoading(false);
     }
@@ -379,21 +434,36 @@ export default function App() {
     setGenerating(true);
     setGenerateError(null);
     try {
-      const res = await fetch('/api/lesson/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          language: profile.activeLanguage,
-          level: profile.activeLevel,
-          topic,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Ders oluşturulamadı.');
+      let generated: GeneratedLessonPayload;
+      try {
+        const res = await fetch('/api/lesson/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            language: profile.activeLanguage,
+            level: profile.activeLevel,
+            topic,
+          }),
+        });
+        const contentType = res.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data.error || 'Ders oluşturulamadı.');
+          }
+          generated = data as GeneratedLessonPayload;
+        } else {
+          // Static HTML / GitHub Pages mode without Express backend
+          generated = getStaticTopicLesson(profile.activeLanguage, profile.activeLevel, topic);
+        }
+      } catch (fetchErr) {
+        if (fetchErr instanceof TypeError) {
+          generated = getStaticTopicLesson(profile.activeLanguage, profile.activeLevel, topic);
+        } else {
+          throw fetchErr;
+        }
       }
 
-      const generated = data as GeneratedLessonPayload;
       const createdCards: VocabCard[] = [];
 
       for (const item of generated.vocab) {

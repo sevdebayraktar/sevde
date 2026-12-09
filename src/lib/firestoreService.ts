@@ -12,6 +12,7 @@ import {
   updateDoc,
   where,
   writeBatch,
+  type Firestore,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from './firebase';
 import type {
@@ -54,17 +55,39 @@ function clip(value: string, maxLen: number): string {
   return value.trim().slice(0, maxLen);
 }
 
+function requireDb(): Firestore {
+  if (!db) {
+    throw new Error('Firestore bu ortamda etkin değil.');
+  }
+  return db;
+}
+
 export async function ensureUserProfile(
   uid: string,
   displayNameRaw: string | null
 ): Promise<UserProfile> {
+  const today = getTodayDateKey();
+  if (!db) {
+    return {
+      uid,
+      displayName: clip(displayNameRaw || 'Öğrenci', 80) || 'Öğrenci',
+      activeLanguage: 'en',
+      activeLevel: 'B1',
+      dailyGoal: 10,
+      todayCount: 0,
+      lastActiveDate: today,
+      streakDays: 1,
+      totalMastered: 0,
+      boardTheme: 'light',
+      fontScale: 'large',
+    };
+  }
   const path = `users/${uid}`;
   const ref = doc(db, 'users', uid);
   try {
     const snap = await getDoc(ref);
     if (snap.exists()) {
       const data = snap.data();
-      const today = getTodayDateKey();
       const isSameDay = data.lastActiveDate === today;
       return {
         uid: String(data.uid || uid),
@@ -81,7 +104,6 @@ export async function ensureUserProfile(
       };
     }
 
-    const today = getTodayDateKey();
     const displayName = clip(displayNameRaw || 'Akıllı Tahta Öğrencisi', 80) || 'Öğrenci';
     const initialProfile = {
       uid,
@@ -123,12 +145,13 @@ export async function ensureUserProfile(
 }
 
 async function seedInitialUserContent(uid: string): Promise<void> {
+  const firestore = requireDb();
   const path = `users/${uid}/vocab`;
   try {
-    const batch = writeBatch(db);
+    const batch = writeBatch(firestore);
     const seedCards = STARTER_VOCAB.slice(0, 8);
     for (const card of seedCards) {
-      const cardRef = doc(db, 'users', uid, 'vocab', card.id);
+      const cardRef = doc(firestore, 'users', uid, 'vocab', card.id);
       batch.set(cardRef, {
         ownerId: uid,
         language: card.language,
@@ -150,7 +173,7 @@ async function seedInitialUserContent(uid: string): Promise<void> {
     }
 
     for (const lesson of STARTER_LESSONS.slice(0, 2)) {
-      const lessonRef = doc(db, 'users', uid, 'lessons', lesson.id);
+      const lessonRef = doc(firestore, 'users', uid, 'lessons', lesson.id);
       batch.set(lessonRef, {
         ownerId: uid,
         language: lesson.language,
@@ -182,6 +205,7 @@ export async function updateUserPreferences(
     fontScale: FontScale;
   }
 ): Promise<void> {
+  if (!db) return;
   const path = `users/${uid}`;
   try {
     await updateDoc(doc(db, 'users', uid), {
@@ -206,6 +230,7 @@ export async function recordDailyProgress(
     totalMastered: number;
   }
 ): Promise<void> {
+  if (!db) return;
   const path = `users/${uid}`;
   try {
     await updateDoc(doc(db, 'users', uid), {
@@ -221,6 +246,7 @@ export async function recordDailyProgress(
 }
 
 export async function fetchUserVocab(uid: string): Promise<VocabCard[]> {
+  if (!db) return [];
   const path = `users/${uid}/vocab`;
   try {
     const q = query(
@@ -259,6 +285,7 @@ export async function createVocabCard(
   uid: string,
   card: Omit<VocabCard, 'id' | 'ownerId'>
 ): Promise<VocabCard> {
+  const firestore = requireDb();
   const id = createSafeId('card');
   const path = `users/${uid}/vocab/${id}`;
   try {
@@ -280,7 +307,7 @@ export async function createVocabCard(
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
-    await setDoc(doc(db, 'users', uid, 'vocab', id), payload);
+    await setDoc(doc(firestore, 'users', uid, 'vocab', id), payload);
     return {
       ...card,
       id,
@@ -298,6 +325,7 @@ export async function updateVocabMastery(
   reviewCount: number,
   lastReviewedDate: string
 ): Promise<void> {
+  if (!db) return;
   const path = `users/${uid}/vocab/${cardId}`;
   try {
     await updateDoc(doc(db, 'users', uid, 'vocab', cardId), {
@@ -312,6 +340,7 @@ export async function updateVocabMastery(
 }
 
 export async function deleteVocabCard(uid: string, cardId: string): Promise<void> {
+  if (!db) return;
   const path = `users/${uid}/vocab/${cardId}`;
   try {
     await deleteDoc(doc(db, 'users', uid, 'vocab', cardId));
@@ -321,6 +350,7 @@ export async function deleteVocabCard(uid: string, cardId: string): Promise<void
 }
 
 export async function fetchUserLessons(uid: string): Promise<LessonDeck[]> {
+  if (!db) return [];
   const path = `users/${uid}/lessons`;
   try {
     const q = query(
@@ -354,6 +384,7 @@ export async function saveLessonDeck(
   uid: string,
   lesson: Omit<LessonDeck, 'id' | 'ownerId'>
 ): Promise<LessonDeck> {
+  const firestore = requireDb();
   const id = createSafeId('lesson');
   const path = `users/${uid}/lessons/${id}`;
   try {
@@ -370,7 +401,7 @@ export async function saveLessonDeck(
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
-    await setDoc(doc(db, 'users', uid, 'lessons', id), payload);
+    await setDoc(doc(firestore, 'users', uid, 'lessons', id), payload);
     return {
       ...lesson,
       id,
@@ -382,6 +413,7 @@ export async function saveLessonDeck(
 }
 
 export async function fetchBoardNotes(uid: string): Promise<BoardNote[]> {
+  if (!db) return [];
   const path = `users/${uid}/boardNotes`;
   try {
     const q = query(
@@ -412,6 +444,7 @@ export async function saveBoardNote(
   uid: string,
   note: Omit<BoardNote, 'id' | 'ownerId'>
 ): Promise<BoardNote> {
+  const firestore = requireDb();
   const id = createSafeId('note');
   const path = `users/${uid}/boardNotes/${id}`;
   try {
@@ -425,7 +458,7 @@ export async function saveBoardNote(
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
-    await setDoc(doc(db, 'users', uid, 'boardNotes', id), payload);
+    await setDoc(doc(firestore, 'users', uid, 'boardNotes', id), payload);
     return {
       ...note,
       id,
@@ -437,6 +470,7 @@ export async function saveBoardNote(
 }
 
 export async function deleteBoardNote(uid: string, noteId: string): Promise<void> {
+  if (!db) return;
   const path = `users/${uid}/boardNotes/${noteId}`;
   try {
     await deleteDoc(doc(db, 'users', uid, 'boardNotes', noteId));

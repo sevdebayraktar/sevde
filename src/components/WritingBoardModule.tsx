@@ -191,7 +191,8 @@ export const WritingBoardModule: React.FC<WritingBoardModuleProps> = ({
 
   const handleCheckSentence = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!userSentence.trim()) return;
+    const cleaned = userSentence.trim();
+    if (!cleaned) return;
     setChecking(true);
     setCheckError(null);
     setCheckResult(null);
@@ -203,14 +204,47 @@ export const WritingBoardModule: React.FC<WritingBoardModuleProps> = ({
           language,
           level,
           targetWord: targetCard?.term || '',
-          userSentence: userSentence.trim(),
+          userSentence: cleaned,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Cümle kontrol edilemedi.');
+
+      const contentType = res.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || 'Cümle kontrol edilemedi.');
+        }
+        setCheckResult(data);
+      } else {
+        // Static HTML / GitHub Pages mode without Express API
+        const words = cleaned.split(/\s+/).filter(Boolean);
+        const endsWithPunctuation = /[.!?。？！]$/.test(cleaned);
+        const startsUpper = /^[A-ZÇĞİÖŞÜ\u3040-\u30ff\u4e00-\u9faf]/.test(cleaned);
+        const coreTerm = (targetCard?.term || '').split('(')[0].trim().toLowerCase();
+        const usedTarget = coreTerm ? cleaned.toLowerCase().includes(coreTerm.split(' ')[0]) : true;
+
+        const suggestions: string[] = [];
+        if (words.length < 3) suggestions.push('Cümleyi en az 3-4 kelimeyle genişletmeyi deneyin.');
+        if (!startsUpper) suggestions.push('Cümleye büyük harfle başlayın.');
+        if (!endsWithPunctuation) suggestions.push('Cümle sonuna nokta veya soru işareti ekleyin.');
+        if (!usedTarget && targetCard?.term) {
+          suggestions.push(`"${targetCard.term}" ifadesini cümlenin içinde kullanmaya çalışın.`);
+        }
+
+        const polished =
+          (startsUpper ? cleaned : cleaned.charAt(0).toUpperCase() + cleaned.slice(1)) +
+          (endsWithPunctuation ? '' : '.');
+
+        setCheckResult({
+          isCorrect: suggestions.length === 0,
+          statusLabel: suggestions.length === 0 ? 'Yapısal Olarak Uygun' : 'Tahta İyileştirme Önerisi',
+          correctedSentence: polished,
+          feedbackTr:
+            suggestions.length === 0
+              ? 'Harika! Yazım düzeni ve hedef kelime kullanımı tahta pratiği için uygun görünüyor. Telaffuzu dinleyerek sesli tekrar edin.'
+              : suggestions.join(' '),
+        });
       }
-      setCheckResult(data);
     } catch (err) {
       setCheckError(err instanceof Error ? err.message : 'Bağlantı hatası oluştu.');
     } finally {

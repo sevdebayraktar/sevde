@@ -44,7 +44,8 @@ export async function speakText(
       body: JSON.stringify({ text: trimmed, language, slow }),
     });
 
-    if (res.ok) {
+    const contentType = res.headers.get('content-type') || '';
+    if (res.ok && contentType.includes('application/json')) {
       const data = await res.json();
       if (data?.audioBase64) {
         audioCache.set(cacheKey, data.audioBase64);
@@ -53,7 +54,7 @@ export async function speakText(
       }
     }
   } catch {
-    // Fall back to browser speechSynthesis below if network/TTS endpoint unavailable
+    // Fall back to browser speechSynthesis on static hosting (e.g., GitHub Pages)
   }
 
   await speakWithBrowserFallback(trimmed, language, slow);

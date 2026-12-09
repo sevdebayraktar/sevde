@@ -1,3 +1,7 @@
+import cafeSceneImg from '../assets/images/scene_cafe_dialogue_1796797830463.jpg';
+import travelSceneImg from '../assets/images/scene_city_travel_1796797832279.jpg';
+import studySceneImg from '../assets/images/scene_studio_study_1796797830292.jpg';
+
 export type LanguageCode = 'en' | 'de' | 'es' | 'fr' | 'it' | 'ja';
 export type CefrLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'C1';
 export type BoardTheme = 'light' | 'dark';
@@ -25,17 +29,17 @@ export const CEFR_LEVELS: CefrLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1'];
 
 export const SCENE_IMAGES: Record<SceneKey, { src: string; alt: string; label: string }> = {
   cafe: {
-    src: '/src/assets/images/scene_cafe_dialogue_1796797830463.jpg',
+    src: cafeSceneImg,
     alt: 'Güneşli köşe kafe ve günlük konuşma sahnesi illüstrasyonu',
     label: 'Kafe ve Günlük Yaşam',
   },
   travel: {
-    src: '/src/assets/images/scene_city_travel_1796797832279.jpg',
+    src: travelSceneImg,
     alt: 'Merkez tren garı ve seyahat sahnesi illüstrasyonu',
     label: 'Seyahat ve Ulaşım',
   },
   study: {
-    src: '/src/assets/images/scene_studio_study_1796797830292.jpg',
+    src: studySceneImg,
     alt: 'Aydınlık çalışma odası ve dil pratiği stüdyosu illüstrasyonu',
     label: 'Çalışma ve İş Hayatı',
   },
